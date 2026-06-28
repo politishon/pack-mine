@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Pack-Mine — Escape the Pac-Man</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+  :root{ --yellow:#ffd83d; --grass:#5fbf4a; --emerald:#19d36b; --ink:#eef3f8; --dim:#9aa6b3;
+    --bg:#0c1018; --panel:#161c26; }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;height:100%;}
+  body{
+    background:radial-gradient(1200px 500px at 50% -10%, #1a2434 0%, var(--bg) 60%);
+    color:var(--ink); font-family:"Press Start 2P", ui-monospace, "Courier New", monospace;
+    display:flex; flex-direction:column; align-items:center; min-height:100%;
+    padding:8px; gap:8px; user-select:none; touch-action:none;
+  }
+  h1{font-size:clamp(15px,4.5vw,24px); margin:4px 0 0; color:var(--yellow);
+    text-shadow:3px 3px 0 #6b4a2f, 5px 5px 0 #000; letter-spacing:1px;}
+  .tag{font-size:8px; color:var(--dim); margin:-2px 0 2px;}
+  .wrap{width:min(98vw, 860px); display:flex; flex-direction:column; gap:8px;}
+  .hud{display:flex; justify-content:space-between; align-items:center; background:var(--panel);
+    border:3px solid #000; border-radius:10px; padding:7px 10px; font-size:10px;
+    box-shadow:inset 0 0 0 2px #28303c;}
+  .hud .col{display:flex; flex-direction:column; gap:4px;}
+  .hud .lbl{color:var(--dim); font-size:8px;}
+  .hud .val{color:var(--yellow); font-size:12px;}
+  .hud .right{display:flex; gap:6px; align-items:center;}
+  .lives{font-size:13px; letter-spacing:1px; color:#ff5d6c;}
+  .iconbtn{font-family:inherit; font-size:11px; cursor:pointer; color:var(--ink);
+    background:#222a34; border:3px solid #000; border-radius:8px; padding:7px 9px;}
+  .iconbtn:active{transform:translateY(2px);}
+  .stage{position:relative; width:100%; aspect-ratio:18/11; border:4px solid #000;
+    border-radius:12px; overflow:hidden; background:#7fc7ff; box-shadow:0 8px 0 #000;}
+  canvas{width:100%; height:100%; display:block; image-rendering:pixelated;}
+  /* controls */
+  .controls{display:flex; justify-content:space-between; align-items:flex-end; gap:10px; margin-top:2px;}
+  .dpad{display:flex; gap:10px;}
+  .controls button{font-family:inherit; border:4px solid #000; border-radius:16px; cursor:pointer;}
+  .moveb{font-size:24px; color:#102016; background:var(--grass); padding:16px 20px; box-shadow:0 6px 0 #2c5a23;}
+  .jumpb{font-size:13px; color:#3a2a05; background:var(--yellow); padding:20px 26px; box-shadow:0 6px 0 #6b4a2f;}
+  .controls button:active{transform:translateY(4px); box-shadow:0 2px 0 #2c5a23;}
+  .jumpb:active{box-shadow:0 2px 0 #6b4a2f;}
+  /* overlays */
+  .overlay{position:absolute; inset:0; display:flex; flex-direction:column; align-items:center;
+    justify-content:center; text-align:center; gap:12px; background:rgba(8,10,14,0.92); padding:18px;}
+  .overlay.hidden{display:none;}
+  .overlay h2{font-size:17px; color:var(--yellow); margin:0; text-shadow:2px 2px 0 #000;}
+  .overlay p{font-size:9px; line-height:1.9; margin:0; max-width:92%;}
+  .overlay .small{font-size:8px; color:var(--dim); line-height:1.8;}
+  .bigbtn{font-family:inherit; font-size:13px; color:#102016; background:var(--yellow);
+    border:4px solid #000; border-radius:12px; padding:14px 22px; cursor:pointer; box-shadow:0 6px 0 #6b4a2f;}
+  .bigbtn:active{transform:translateY(3px); box-shadow:0 3px 0 #6b4a2f;}
+  footer{font-size:8px; color:var(--dim); text-align:center; line-height:1.7; margin-bottom:8px;}
+</style>
+</head>
+<body>
+  <h1>PACK-MINE</h1>
+  <div class="tag">run &amp; jump to the portal — escape the giant Pac-Man!</div>
+
+  <div class="wrap">
+    <div class="hud">
+      <div class="col"><span class="lbl">SCORE</span><span class="val" id="score">0</span></div>
+      <div class="col"><span class="lbl">BEST</span><span class="val" id="best">0</span></div>
+      <div class="col"><span class="lbl">LEVEL</span><span class="val" id="level">1</span></div>
+      <div class="right">
+        <div class="col"><span class="lbl">LIVES</span><span class="lives" id="lives">♥♥♥♥♥</span></div>
+        <button class="iconbtn" id="muteBtn" title="Sound">♪</button>
+        <button class="iconbtn" id="pauseBtn" title="Pause">II</button>
+      </div>
+    </div>
+
+    <div class="stage">
+      <canvas id="game" width="648" height="396"></canvas>
+
+      <div class="overlay" id="menu">
+        <h2>PACK-MINE</h2>
+        <p>You are <b style="color:#7fd0ff">Steve</b>, the miner.<br>Run and jump to the purple portal.</p>
+        <p class="small">A <b style="color:var(--yellow)">GIANT PAC-MAN</b> chases you from behind.<br>Keep moving — if it catches you, you lose a life!<br>Grab green emeralds for points. Don't fall in the pits.</p>
+        <button class="bigbtn" id="startBtn">PLAY</button>
+        <p class="small">◀ ▶ move &middot; JUMP to jump<br>(Arrow keys / A D &middot; Space or W to jump)</p>
+      </div>
+
+      <div class="overlay hidden" id="msg">
+        <h2 id="msgTitle"></h2>
+        <p id="msgText"></p>
+        <button class="bigbtn" id="msgBtn"></button>
+      </div>
+    </div>
+
+    <div class="controls">
+      <div class="dpad">
+        <button class="moveb" data-act="left">◀</button>
+        <button class="moveb" data-act="right">▶</button>
+      </div>
+      <button class="jumpb" data-act="jump">JUMP</button>
+    </div>
+  </div>
+
+  <footer>Pack-Mine — a Minecraft hero vs. a giant Pac-Man.<br>Built from rules by an 8-year-old game designer.</footer>
+
+<script>
+"use strict";
+/* =========================================================================
+   PACK-MINE 2 — side-scrolling platformer (Minecraft hero vs giant Pac-Man)
+   One file, no libraries. Tweak CONFIG to change difficulty.
+   ========================================================================= */
+
+const TILE = 36;
+const VIEW_W = 648, VIEW_H = 396;   // canvas logical size (18 x 11 tiles)
+const ROWS = 11, GT = 8;            // 11 rows tall, ground starts at row 8
+
+const CONFIG = {
+  lives: 5,
+  maxLevel: 25,
+  run: 6.8,            // hero run speed (tiles/sec)
+  gravity: 42,         // tiles/sec^2
+  jump: 14.2,          // jump strength (tiles/sec)
+  coyote: 0.09,        // grace period to still jump just after leaving a ledge
+  jumpBuffer: 0.10,    // press jump slightly early and it still fires on landing
+  pac: {
+    // always a bit slower than your run speed, so steady moving always escapes...
+    speed:  L => Math.min(6.2, 5.8 + (L - 1) * 0.017),
+    // ...but it starts close behind you, so it stays scary and visible.
+    offset: L => Math.max(4.0, 6.0 + (L - 1) * -0.08),
+    delay:  0.8,        // seconds before it starts moving
+    radius: 2.7,        // size (tiles)
+  },
+  points: { emerald: 25, levelClear: L => L * 100 },
+  level: {
+    cols:  L => 50 + L * 4,                       // level length grows
+    pPit:  L => Math.min(0.30, 0.10 + L * 0.007), // chance of a pit
+    pBlk:  L => Math.min(0.34, 0.16 + L * 0.006), // chance of a block
+  },
+};
+
+/* ---- seeded RNG so each level is the same every time --------------------*/
+function rng(seed){
+  return function(){
+    seed |= 0; seed = (seed + 0x6D2B79F5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/* ---- level generation (always completable: pits<=3, steps<=2) -----------*/
+function genLevel(L){
+  const rnd = rng(1000 + L);
+  const COLS = CONFIG.level.cols(L);
+  const t = []; for(let y=0;y<ROWS;y++) t[y] = new Array(COLS).fill(0);
+  for(let x=0;x<COLS;x++) for(let y=GT;y<ROWS;y++) t[y][x]=1;   // solid ground
+  const ems = [];
+  const pPit = CONFIG.level.pPit(L), pBlk = CONFIG.level.pBlk(L);
+  const endSafe = COLS - 7;
+  let x = 7;                                   // first 7 cols are safe flat ground
+  while(x < endSafe){
+    const r = rnd();
+    if(r < pPit){                              // ----- pit (gap to jump) -----
+      const w = 2 + (rnd() < 0.4 ? 1 : 0);     // width 2 or 3
+      for(let i=0;i<w;i++) for(let y=GT;y<ROWS;y++) t[y][x+i]=0;
+      x += w + 2;                              // +2 flat buffer to land
+    } else if(r < pPit + pBlk){                // ----- block step (1-2 high) -
+      const h = 1 + (rnd() < 0.4 ? 1 : 0);
+      const bw = 1 + (rnd()*3|0);
+      for(let i=0;i<bw && x+i<endSafe;i++)
+        for(let y=GT-h;y<GT;y++) t[y][x+i]=1;
+      if(rnd() < 0.6) ems.push({tx:x, ty:GT-h-1});
+      x += bw + 2;
+    } else {                                   // ----- flat (maybe emerald) --
+      if(rnd() < 0.35) ems.push({tx:x, ty:GT-2});
+      x += 1 + (rnd()*2|0);
+    }
+  }
+  return { COLS, tiles:t, ems, portalX: COLS-4 };
+}
+
+/* ---- world / entities ----------------------------------------------------*/
+const HERO_W = 26, HERO_H = 54;
+let world, hero, pac, cam, level, lives, score, best;
+let emeralds, collected;
+let state='menu', stateTimer=0;
+let coyote=0, jumpBuf=0;
+
+function solid(tx,ty){
+  if(tx<0) return true;                 // wall at the start
+  if(tx>=world.COLS) return true;       // wall past the end
+  if(ty<0) return false;                // open sky
+  if(ty>=ROWS) return false;            // open below = falling into a pit
+  return world.tiles[ty][tx]===1;
+}
+
+function loadBest(){ try{ return parseInt(localStorage.getItem('packmine2_best')||'0',10)||0; }catch(e){ return 0; } }
+function saveBest(v){ try{ localStorage.setItem('packmine2_best',String(v)); }catch(e){} }
+
+function startGame(){
+  level=1; lives=CONFIG.lives; score=0; best=loadBest();
+  startLevel(level); setState('playing');
+}
+function startLevel(L){
+  world = genLevel(L);
+  emeralds = world.ems.map(e=>({x:e.tx*TILE+TILE/2, y:e.ty*TILE+TILE/2, got:false}));
+  collected = 0;
+  hero = { x:2*TILE, y:(GT*TILE)-HERO_H, vx:0, vy:0, onGround:true, face:1, walk:0 };
+  pac  = { x:hero.x - CONFIG.pac.offset(L)*TILE, t:0, mouth:0 };
+  cam = 0; coyote=0; jumpBuf=0;
+  syncHUD();
+}
+function respawn(){ startLevel(level); }   // reset positions (life already removed)
+
+/* ---- input ---------------------------------------------------------------*/
+const input = { left:false, right:false, jump:false };
+function pressJump(){ jumpBuf = CONFIG.jumpBuffer; audioOn(); }
+
+/* ---- fixed-step physics (deterministic, no tunneling) --------------------*/
+const FIXED = 1/120;
+function physics(dt){
+  // --- horizontal ---
+  const dir = (input.right?1:0) - (input.left?1:0);
+  if(dir) hero.face = dir;
+  hero.vx = dir * CONFIG.run * TILE;
+  hero.x += hero.vx * dt;
+  resolveX();
+
+  // --- jump ---
+  if(jumpBuf>0) jumpBuf -= dt;
+  coyote = hero.onGround ? CONFIG.coyote : Math.max(0, coyote - dt);
+  if(jumpBuf>0 && coyote>0){
+    hero.vy = -CONFIG.jump * TILE; hero.onGround=false; coyote=0; jumpBuf=0; sfxJump();
+  }
+
+  // --- vertical ---
+  hero.vy += CONFIG.gravity * TILE * dt;
+  hero.y += hero.vy * dt;
+  hero.onGround=false;
+  resolveY();
+
+  // walk animation + camera
+  if(dir && hero.onGround) hero.walk += dt*12; 
+  cam = clamp(hero.x - VIEW_W*0.38, 0, world.COLS*TILE - VIEW_W);
+
+  // --- the giant Pac-Man ---
+  pac.t += dt;
+  if(pac.t > CONFIG.pac.delay) pac.x += CONFIG.pac.speed(level) * TILE * dt;
+  pac.mouth = Math.abs(Math.sin(pac.t*8)) * 0.32;
+
+  // --- emeralds ---
+  for(const e of emeralds){
+    if(e.got) continue;
+    if(Math.abs((hero.x+HERO_W/2)-e.x) < TILE*0.6 && Math.abs((hero.y+HERO_H/2)-e.y) < TILE*0.7){
+      e.got=true; collected++; score+=CONFIG.points.emerald; sfxGem(); syncHUD();
+    }
+  }
+
+  // --- outcomes ---
+  if(hero.y > (ROWS+1.5)*TILE) return die();                 // fell in a pit
+  const pacFront = pac.x + CONFIG.pac.radius*TILE;
+  if(pacFront >= hero.x + HERO_W*0.35) return die();         // eaten
+  if(hero.x + HERO_W/2 >= world.portalX*TILE){               // reached the portal!
+    score += CONFIG.points.levelClear(level); syncHUD(); sfxClear();
+    setState('levelclear'); stateTimer=1.4;
+  }
+}
+function resolveX(){
+  const b=box();
+  const y0=Math.floor(b.top/TILE), y1=Math.floor((b.bottom-0.01)/TILE);
+  if(hero.vx>0){
+    const tx=Math.floor((b.right)/TILE);
+    for(let ty=y0;ty<=y1;ty++) if(solid(tx,ty)){ hero.x = tx*TILE - HERO_W; hero.vx=0; break; }
+  } else if(hero.vx<0){
+    const tx=Math.floor(b.left/TILE);
+    for(let ty=y0;ty<=y1;ty++) if(solid(tx,ty)){ hero.x = (tx+1)*TILE; hero.vx=0; break; }
+  }
+}
+function resolveY(){
+  const b=box();
+  const x0=Math.floor(b.left/TILE), x1=Math.floor((b.right-0.01)/TILE);
+  if(hero.vy>0){
+    const ty=Math.floor(b.bottom/TILE);
+    for(let tx=x0;tx<=x1;tx++) if(solid(tx,ty)){ hero.y = ty*TILE - HERO_H; hero.vy=0; hero.onGround=true; break; }
+  } else if(hero.vy<0){
+    const ty=Math.floor(b.top/TILE);
+    for(let tx=x0;tx<=x1;tx++) if(solid(tx,ty)){ hero.y = (ty+1)*TILE; hero.vy=0; break; }
+  }
+}
+const box=()=>({left:hero.x, right:hero.x+HERO_W, top:hero.y, bottom:hero.y+HERO_H});
+const clamp=(v,a,b)=> v<a?a:(v>b?b:v);
+
+function die(){
+  lives--; sfxDeath(); syncHUD();
+  if(lives<=0){
+    if(score>best){ best=score; saveBest(best); syncHUD(); }
+    setState('gameover'); stateTimer=99;
+  } else { setState('dying'); stateTimer=1.1; }
+}
+
+/* ---- main loop (fixed-step physics + render) -----------------------------*/
+let lastT=0, acc=0;
+function loop(now){
+  requestAnimationFrame(loop);
+  let dt=(now-lastT)/1000; if(!isFinite(dt)) dt=0; lastT=now;
+  dt=Math.min(0.05,dt);
+  if(state==='playing'){
+    acc+=dt;
+    while(acc>=FIXED){ if(state==='playing') physics(FIXED); acc-=FIXED; }
+  } else if(['dying','levelclear','gameover','win'].includes(state)){
+    stateTimer-=dt;
+    if(state==='dying' && stateTimer<=0){ respawn(); setState('playing'); }
+    if(state==='levelclear' && stateTimer<=0){
+      if(level>=CONFIG.maxLevel) setState('win');
+      else { level++; startLevel(level); setState('playing'); }
+    }
+  }
+  draw();
+}
+
+/* ---- rendering -----------------------------------------------------------*/
+const cv=document.getElementById('game'), ctx=cv.getContext('2d');
+function draw(){
+  drawSky();
+  ctx.save(); ctx.translate(-Math.round(cam),0);
+  drawHills();
+  drawTiles();
+  drawPortal();
+  for(const e of emeralds) if(!e.got) drawEmerald(e.x,e.y);
+  drawPac();
+  drawHero();
+  ctx.restore();
+  drawDanger();
+}
+function drawSky(){
+  const g=ctx.createLinearGradient(0,0,0,VIEW_H);
+  g.addColorStop(0,'#8fd0ff'); g.addColorStop(1,'#cdeeff');
+  ctx.fillStyle=g; ctx.fillRect(0,0,VIEW_W,VIEW_H);
+  // sun
+  ctx.fillStyle='#fff3b0'; ctx.fillRect(VIEW_W-70,30,34,34);
+  // clouds (fixed to screen, slight)
+  ctx.fillStyle='rgba(255,255,255,0.9)';
+  cloud(90 - (cam*0.1)%900, 60); cloud(520 - (cam*0.1)%900, 95); cloud(900 - (cam*0.1)%900, 50);
+}
+function cloud(x,y){ ctx.fillRect(x,y,46,14); ctx.fillRect(x+12,y-10,24,14); }
+function drawHills(){
+  const baseY=GT*TILE;
+  ctx.fillStyle='#3a7e46';
+  for(let x=-200; x<world.COLS*TILE+200; x+=200){
+    const peak=baseY-70;
+    ctx.beginPath(); ctx.moveTo(x,baseY); ctx.lineTo(x+100,peak); ctx.lineTo(x+200,baseY); ctx.closePath(); ctx.fill();
+  }
+}
+function drawTiles(){
+  const x0=Math.max(0,Math.floor(cam/TILE)-1), x1=Math.min(world.COLS-1,Math.floor((cam+VIEW_W)/TILE)+1);
+  for(let tx=x0;tx<=x1;tx++){
+    for(let ty=0;ty<ROWS;ty++){
+      if(world.tiles[ty][tx]!==1) continue;
+      const px=tx*TILE, py=ty*TILE;
+      const grassTop = (ty===0 || world.tiles[ty-1][tx]!==1);
+      if(grassTop){
+        ctx.fillStyle='#6b4a2f'; ctx.fillRect(px,py,TILE,TILE);          // dirt body
+        ctx.fillStyle='#5fbf4a'; ctx.fillRect(px,py,TILE,9);             // grass top
+        ctx.fillStyle='#4f9e3c'; ctx.fillRect(px,py+9,TILE,3);
+      } else {
+        ctx.fillStyle='#6b4a2f'; ctx.fillRect(px,py,TILE,TILE);
+      }
+      ctx.fillStyle='rgba(0,0,0,0.12)';                                  // speckle
+      ctx.fillRect(px+6,py+18,4,4); ctx.fillRect(px+20,py+24,4,4);
+      ctx.strokeStyle='rgba(0,0,0,0.18)'; ctx.strokeRect(px+0.5,py+0.5,TILE-1,TILE-1);
+    }
+  }
+}
+function drawPortal(){
+  const px=world.portalX*TILE, top=(GT-3)*TILE, h=3*TILE, w=TILE;
+  ctx.fillStyle='#1a1326'; ctx.fillRect(px-4,top-4,w+8,h+8);             // obsidian frame
+  const t=performance.now()/300;
+  for(let i=0;i<8;i++){
+    const a=0.5+0.4*Math.sin(t+i);
+    ctx.fillStyle=`rgba(150,70,220,${a})`;
+    ctx.fillRect(px+2, top+ i*(h/8), w-4, h/8 - 2);
+  }
+  ctx.fillStyle='#d9b3ff'; ctx.fillRect(px+w/2-2, top+ (Math.sin(t*2)*0.5+0.5)*(h-8), 4,6);
+}
+function drawEmerald(cx,cy){
+  const s=8;
+  ctx.fillStyle='#19d36b';
+  ctx.beginPath(); ctx.moveTo(cx,cy-s); ctx.lineTo(cx+s,cy); ctx.lineTo(cx,cy+s); ctx.lineTo(cx-s,cy); ctx.closePath(); ctx.fill();
+  ctx.fillStyle='#bdffd9'; ctx.fillRect(cx-2,cy-4,3,3);
+  ctx.strokeStyle='#0b8f47'; ctx.stroke();
+}
+function drawHero(){
+  const x=Math.round(hero.x), y=Math.round(hero.y), f=hero.face;
+  ctx.save(); ctx.translate(x+HERO_W/2, y); ctx.scale(f,1); ctx.translate(-HERO_W/2,0);
+  // legs (walk)
+  const swing = hero.onGround ? Math.sin(hero.walk)*4 : 3;
+  ctx.fillStyle='#3550a0';
+  ctx.fillRect(3, 38, 8, 16+ -Math.min(0,swing)); ctx.fillRect(15, 38, 8, 16+ Math.min(0,swing));
+  // body shirt
+  ctx.fillStyle='#1f9bbf'; ctx.fillRect(2, 22, 22, 18);
+  // arms
+  ctx.fillStyle='#b07a56'; ctx.fillRect(-1,24,5,12); ctx.fillRect(22,24,5,12);
+  // head
+  ctx.fillStyle='#b07a56'; ctx.fillRect(3, 2, 20, 20);
+  ctx.fillStyle='#5a3a1e'; ctx.fillRect(3, 2, 20, 6);            // hair
+  ctx.fillStyle='#5a3a1e'; ctx.fillRect(3, 2, 4, 14);
+  // eyes
+  ctx.fillStyle='#fff'; ctx.fillRect(11,10,4,4); ctx.fillStyle='#2a2a8a'; ctx.fillRect(13,10,2,4);
+  ctx.fillStyle='#fff'; ctx.fillRect(17,10,3,4); ctx.fillStyle='#2a2a8a'; ctx.fillRect(18,10,2,4);
+  ctx.restore();
+}
+function drawPac(){
+  const R=CONFIG.pac.radius*TILE;
+  const cx=pac.x, cy=GT*TILE - R*0.15;          // sits low, towers over hero
+  const m=pac.mouth*Math.PI;
+  ctx.fillStyle='#ffd400';
+  ctx.beginPath(); ctx.moveTo(cx,cy);
+  ctx.arc(cx,cy,R, m, Math.PI*2 - m); ctx.closePath(); ctx.fill();
+  ctx.fillStyle='#e9b800'; ctx.beginPath(); ctx.arc(cx,cy,R,Math.PI*0.6,Math.PI*1.4); ctx.stroke?0:0; // subtle
+  // eye
+  ctx.fillStyle='#1a1a1a'; ctx.fillRect(cx-R*0.15, cy-R*0.55, 10,10);
+  // angry brow
+  ctx.fillStyle='#c00'; ctx.fillRect(cx-R*0.25, cy-R*0.72, 26,5);
+}
+function drawDanger(){
+  const gap = (hero.x - (pac.x+CONFIG.pac.radius*TILE));   // px between hero and pac mouth
+  const near = clamp(1 - gap/(VIEW_W*0.5), 0, 1);
+  if(near<=0) return;
+  ctx.save();
+  ctx.globalAlpha=0.25+0.5*near;
+  const w=10+near*16;
+  const g=ctx.createLinearGradient(0,0,w*4,0);
+  g.addColorStop(0,'rgba(255,40,40,'+near+')'); g.addColorStop(1,'rgba(255,40,40,0)');
+  ctx.fillStyle=g; ctx.fillRect(0,0,w*4,VIEW_H);
+  if(near>0.55){
+    ctx.globalAlpha=0.6+0.4*Math.sin(performance.now()/120);
+    ctx.fillStyle='#fff'; ctx.font='bold 16px monospace'; ctx.textAlign='left';
+    ctx.fillText('!',8,VIEW_H/2);
+  }
+  ctx.restore();
+}
+
+/* ---- HUD / state ---------------------------------------------------------*/
+const $=id=>document.getElementById(id);
+function syncHUD(){
+  $('score').textContent=score; $('best').textContent=Math.max(best,score);
+  $('level').textContent=level; $('lives').textContent='♥'.repeat(Math.max(0,lives))||'—';
+}
+function setState(s){
+  state=s; const m=$('msg'), menu=$('menu');
+  menu.classList.add('hidden'); m.classList.add('hidden');
+  if(s==='menu') menu.classList.remove('hidden');
+  if(s==='paused') showMsg('PAUSED','Take a breath!','RESUME');
+  if(s==='gameover') showMsg('GAME OVER','Score '+score+'   Best '+Math.max(best,score),'PLAY AGAIN');
+  if(s==='win') showMsg('YOU WIN! 🏆','Escaped all 25 levels!\nScore '+score,'PLAY AGAIN');
+}
+function showMsg(t,x,b){ $('msgTitle').textContent=t; $('msgText').textContent=x; $('msgBtn').textContent=b; $('msg').classList.remove('hidden'); }
+
+/* ---- sound (built-in beeps, no files) ------------------------------------*/
+let actx=null, muted=false;
+function audioOn(){ if(!actx){ try{ actx=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} } }
+function beep(f,d,type='square',v=0.06){ if(muted||!actx) return;
+  const o=actx.createOscillator(), g=actx.createGain(); o.type=type; o.frequency.value=f;
+  o.connect(g); g.connect(actx.destination); g.gain.setValueAtTime(v,actx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.0001,actx.currentTime+d); o.start(); o.stop(actx.currentTime+d); }
+function sfxJump(){ beep(523,0.12,'square',0.05); setTimeout(()=>beep(784,0.08,'square',0.04),60); }
+function sfxGem(){ beep(988,0.08,'triangle',0.06); setTimeout(()=>beep(1319,0.09,'triangle',0.06),60); }
+function sfxClear(){ [523,659,784,1046,1318].forEach((f,i)=>setTimeout(()=>beep(f,0.14,'triangle',0.07),i*90)); }
+function sfxDeath(){ [392,294,196,140].forEach((f,i)=>setTimeout(()=>beep(f,0.16,'sawtooth',0.07),i*100)); }
+
+/* ---- input wiring ---------------------------------------------------------*/
+const KEYL={ArrowLeft:'left',a:'left',A:'left'}, KEYR={ArrowRight:'right',d:'right',D:'right'};
+const KEYJ={ArrowUp:1,w:1,W:1,' ':1};
+addEventListener('keydown',e=>{
+  if(KEYL[e.key]){ e.preventDefault(); input.left=true; audioOn(); }
+  if(KEYR[e.key]){ e.preventDefault(); input.right=true; audioOn(); }
+  if(KEYJ[e.key]){ e.preventDefault(); pressJump(); }
+  if(e.key==='Enter') primaryAction();
+  if(e.key==='p'||e.key==='P') togglePause();
+});
+addEventListener('keyup',e=>{ if(KEYL[e.key]) input.left=false; if(KEYR[e.key]) input.right=false; });
+
+function bindHold(sel,on,off){
+  document.querySelectorAll(sel).forEach(b=>{
+    const a=b.dataset.act;
+    b.addEventListener('pointerdown',e=>{ e.preventDefault(); audioOn();
+      if(a==='left') input.left=true; else if(a==='right') input.right=true; else if(a==='jump') pressJump(); });
+    const clear=e=>{ if(a==='left') input.left=false; if(a==='right') input.right=false; };
+    b.addEventListener('pointerup',clear); b.addEventListener('pointerleave',clear); b.addEventListener('pointercancel',clear);
+  });
+}
+bindHold('.controls button');
+
+function primaryAction(){ audioOn();
+  if(state==='menu'||state==='gameover'||state==='win') startGame();
+  else if(state==='paused') togglePause();
+}
+function togglePause(){ if(state==='playing') setState('paused'); else if(state==='paused') setState('playing'); }
+$('startBtn').onclick=primaryAction;
+$('msgBtn').onclick=()=>{ if(state==='paused') togglePause(); else startGame(); };
+$('pauseBtn').onclick=togglePause;
+$('muteBtn').onclick=()=>{ muted=!muted; $('muteBtn').textContent=muted?'✕':'♪'; };
+addEventListener('blur',()=>{ if(state==='playing') togglePause(); });
+
+/* ---- boot ----------------------------------------------------------------*/
+level=1; lives=CONFIG.lives; score=0; best=loadBest();
+world=genLevel(1);
+emeralds=[]; hero={x:2*TILE,y:GT*TILE-HERO_H,vx:0,vy:0,onGround:true,face:1,walk:0};
+pac={x:-999,t:0,mouth:0}; cam=0;
+syncHUD(); setState('menu'); requestAnimationFrame(loop);
+</script>
+</body>
+</html>
